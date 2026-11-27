@@ -766,7 +766,16 @@ pub(super) struct DuplexStreamInner {
     pub(super) linked: AtomicBool,
 
     pub(super) creation_instant: Instant,
-    pub(super) pending_xrun: AtomicBool,
+    // Once a fatal error (DeviceNotAvailable) is emitted, the worker must not touch
+    // either PCM again and must not fire the error callback a second time.
+    pub(super) dead: AtomicBool,
+
+    // Per-direction xrun: set when that direction underran, consumed by the next
+    // successful process_duplex invocation so DuplexCallbackInfo can report which
+    // direction(s) lost frames.
+    pub(super) capture_xrun: AtomicBool,
+    pub(super) playback_xrun: AtomicBool,
+
     pub(super) _context: Arc<AlsaContext>,
 }
 

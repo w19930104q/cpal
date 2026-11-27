@@ -311,7 +311,9 @@ impl Device {
             period_size,
             linked: AtomicBool::new(false),
             creation_instant: std::time::Instant::now(),
-            pending_xrun: AtomicBool::new(false),
+            dead: AtomicBool::new(false),
+            capture_xrun: AtomicBool::new(false),
+            playback_xrun: AtomicBool::new(false),
             _context: self._context.clone(),
         };
 

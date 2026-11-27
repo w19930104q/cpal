@@ -67,6 +67,9 @@ pub(super) fn duplex_stream_worker(
 
     let mut ctxt = DuplexStreamWorkerContext::new(&timeout, stream, &rx);
     loop {
+        if stream.dead.load(Ordering::Relaxed) {
+            return;
+        }
         if stream.control.dropping.load(Ordering::Relaxed) {
             return;
         }
@@ -96,6 +99,11 @@ pub(super) fn duplex_stream_worker(
         if let Err(err) = result {
             match err.kind() {
                 ErrorKind::DeviceNotAvailable => {
+                    // Only report the fatal error once; the other direction may
+                    // also be failing but it belongs to the same dead session.
+                    if stream.dead.swap(true, Ordering::Relaxed) {
+                        return;
+                    }
                     error_callback(err);
                     stream.control.signal_worker_exit();
                     return;
