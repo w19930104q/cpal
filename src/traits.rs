@@ -16,6 +16,7 @@ use crate::{
     DuplexStreamConfig, Error, ErrorKind, InputDevices, OutputDevices, SAMPLE_RATE_48K,
     SAMPLE_RATE_CD, SampleFormat, SampleRate, SizedSample, StreamConfig, StreamInstant,
     SupportedStreamConfig, SupportedStreamConfigRange,
+    DeviceGeneration,
 };
 
 /// A [`Host`] provides access to the available audio devices on the system.

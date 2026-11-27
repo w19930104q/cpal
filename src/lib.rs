@@ -204,6 +204,7 @@ pub use platform::{
     SupportedOutputConfigs, available_hosts, default_host, host_from_id,
 };
 pub use sample_format::{FromSample, I24, Sample, SampleFormat, SizedSample, U24};
+pub use session::DeviceGeneration;
 #[cfg(all(
     target_arch = "wasm32",
     any(target_os = "emscripten", target_os = "unknown"),
@@ -217,6 +218,7 @@ mod error;
 mod host;
 pub mod platform;
 mod sample_format;
+pub mod session;
 mod timestamp;
 pub mod traits;
 

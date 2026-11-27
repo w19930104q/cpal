@@ -7,6 +7,7 @@ use device::{Class, Device, Devices, init_devices};
 use stream::PwInitGuard;
 
 use crate::{Error, ErrorKind, traits::HostTrait};
+use crate::session::DeviceGenerationCounter;
 
 mod device;
 #[cfg(all(target_os = "linux", feature = "realtime"))]
@@ -26,12 +27,14 @@ pub struct Host {
     _pw: PwInitGuard,
     devices: Vec<Device>,
     connect_automatically: Arc<AtomicBool>,
+    generation: DeviceGenerationCounter,
 }
 
 impl Host {
     pub fn new() -> Result<Self, Error> {
         let _pw = PwInitGuard::new();
         let connect_automatically = Arc::new(AtomicBool::new(true));
+        let generation = DeviceGenerationCounter::new();
         let devices = init_devices(connect_automatically.clone()).ok_or_else(|| {
             Error::with_message(ErrorKind::HostUnavailable, "PipeWire is not available")
         })?;
@@ -39,6 +42,7 @@ impl Host {
             _pw,
             devices,
             connect_automatically,
+            generation,
         })
     }
 
