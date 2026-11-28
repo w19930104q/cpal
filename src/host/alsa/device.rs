@@ -177,6 +177,8 @@ impl Device {
         let handle = open_pcm(&self.pcm_id, stream_type)?;
 
         let hw_params = set_hw_params_from_format(&handle, conf, sample_format)?;
+        let actual_channels = hw_params.get_channels()? as ChannelCount;
+        let actual_rate = hw_params.get_rate()?;
         let start_threshold = match stream_type {
             alsa::Direction::Playback => StartThreshold::Periods(DEFAULT_PERIODS as usize),
             alsa::Direction::Capture => StartThreshold::Immediate,
@@ -195,17 +197,17 @@ impl Device {
         let (creation_ts, timestamp_mode) = creation_timestamp(&handle, hw_params)?;
 
         let period_size = period_size as usize;
-        let frame_size = frame_size(sample_format, conf.channels);
+        let frame_size = frame_size(sample_format, actual_channels);
 
         let stream_inner = StreamInner {
             control: WorkerControl::default(),
             direction: stream_type.into(),
             handle,
             sample_format,
-            sample_rate: conf.sample_rate,
+            sample_rate: actual_rate,
             frame_size,
             period_size,
-            period_samples: period_size * conf.channels as usize,
+            period_samples: period_size * actual_channels as usize,
             equilibrium: (stream_type == alsa::Direction::Playback)
                 .then(|| EquilibriumFill::new(sample_format, period_size * frame_size)),
             timestamp_mode,
@@ -247,6 +249,20 @@ impl Device {
             set_hw_params_from_format(&capture_handle, capture_config, input_sample_format)?;
         let playback_hw_params =
             set_hw_params_from_format(&playback_handle, playback_config, output_sample_format)?;
+        let actual_capture_channels = capture_hw_params.get_channels()? as ChannelCount;
+        let actual_playback_channels = playback_hw_params.get_channels()? as ChannelCount;
+        let actual_capture_rate = capture_hw_params.get_rate()?;
+        let actual_playback_rate = playback_hw_params.get_rate()?;
+
+        if actual_capture_rate != actual_playback_rate {
+            return Err(Error::with_message(
+                ErrorKind::UnsupportedConfig,
+                format!(
+                    "capture and playback negotiated different sample rates ({} vs {})",
+                    actual_capture_rate, actual_playback_rate
+                ),
+            ));
+        }
 
         let (capture_buffer_size, capture_period_size) =
             set_sw_params_from_format(&capture_handle, StartThreshold::Disabled)?;
@@ -282,8 +298,8 @@ impl Device {
             creation_timestamp(&playback_handle, playback_hw_params)?;
 
         let period_size = capture_period_size as usize;
-        let capture_frame_size = frame_size(input_sample_format, config.input_channels);
-        let playback_frame_size = frame_size(output_sample_format, config.output_channels);
+        let capture_frame_size = frame_size(input_sample_format, actual_capture_channels);
+        let playback_frame_size = frame_size(output_sample_format, actual_playback_channels);
 
         let stream_inner = DuplexStreamInner {
             control: WorkerControl::default(),
@@ -291,7 +307,7 @@ impl Device {
                 handle: capture_handle,
                 sample_format: input_sample_format,
                 frame_size: capture_frame_size,
-                period_samples: period_size * config.input_channels as usize,
+                period_samples: period_size * actual_capture_channels as usize,
                 timestamp_mode: capture_timestamp_mode,
                 creation_ts: capture_creation_ts,
             },
@@ -299,7 +315,7 @@ impl Device {
                 handle: playback_handle,
                 sample_format: output_sample_format,
                 frame_size: playback_frame_size,
-                period_samples: period_size * config.output_channels as usize,
+                period_samples: period_size * actual_playback_channels as usize,
                 timestamp_mode: playback_timestamp_mode,
                 creation_ts: playback_creation_ts,
                 equilibrium: EquilibriumFill::new(
@@ -307,7 +323,7 @@ impl Device {
                     period_size * playback_frame_size,
                 ),
             },
-            sample_rate: config.sample_rate,
+            sample_rate: actual_capture_rate,
             period_size,
             linked: AtomicBool::new(false),
             creation_instant: std::time::Instant::now(),
